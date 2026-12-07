@@ -160,14 +160,13 @@ export const livePlaylistFacade = {
             fetchPlaylistMeta(playlistId),
             fetchAllPlaylistItems(playlistId),
         ])
-        const items: VideoItem[] = pItems.map((p, i) => ({
+        const items: VideoItem[] = pItems.map((p) => ({
             id: p.id, // playlistItemId for reordering
             title: p.title,
             channel: p.channel,
             duration: null, // not fetched; see fetchDurations
             dateAdded: p.dateAdded,
             dateUploaded: p.dateUploaded,
-            originalIndex: i,
         }))
         return { playlist: { ...meta, itemCount: items.length }, items }
     },

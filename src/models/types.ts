@@ -11,7 +11,6 @@ export type VideoItem = {
     duration: number | null
     dateAdded: string
     dateUploaded: string | null
-    originalIndex: number
 }
 export type SortField = 'channel' | 'duration' | 'dateAdded' | 'dateUploaded' | 'title'
 export type SortDirection = 'asc' | 'desc'
