@@ -33,7 +33,7 @@ describe('UI Contracts', () => {
     const items: VideoItem[] = ['a', 'b', 'c'].map((id, i) => ({
       id, title: id.toUpperCase(), channel: 'X', duration: 10, dateAdded: '2025-01-01', dateUploaded: '2024-01-01', originalIndex: i,
     }))
-    let state = { ...initialState(), items, selectionIndex: 1 }
+    let state = setSelection({ ...initialState(), items }, 1)
     state = moveSelectionBy(state, 1) // Down
     expect(state.selectionIndex).toBe(2)
     state = moveSelectionBy(state, 1) // Down at end clamps

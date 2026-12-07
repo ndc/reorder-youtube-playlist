@@ -72,11 +72,11 @@
                 </p>
                 <h4>Keyboard</h4>
                 <ul>
-                    <li><strong>Up / Down</strong>: Move selected item by 1</li>
-                    <li><strong>Ctrl+Up / Ctrl+Down</strong>: Move selected item by 5</li>
-                    <li><strong>Home / End</strong>: Move to first / last position</li>
-                    <li><strong>Enter</strong>: Prompt for specific position</li>
+                    <li><strong>Up / Down</strong>: Select previous / next item</li>
+                    <li><strong>Home / End</strong>: Select first / last item</li>
+                    <li><strong>Ctrl+Up / Ctrl+Down</strong>: Move selected item up / down by 1</li>
                     <li><strong>?</strong>: Toggle this help</li>
+                    <li>To move an item to a specific position, use “Move To Position…”.</li>
                 </ul>
                 <h4>Other Tips</h4>
                 <ul>
@@ -149,6 +149,7 @@ import {
     setSelection,
     applyMoveDelta,
     applyMoveTo,
+    moveSelectionBy,
     setSortRules,
 } from './services/stateService'
 import { stableMultiSort } from './services/sortService'
@@ -313,28 +314,33 @@ function onPositionSubmit(pos1: number) {
 }
 
 function onKey(e: KeyboardEvent, rowIndex: number) {
-    // Keyboard shortcuts: Up/Down moves; Ctrl+Up/Down jump by 5; Home/End; Enter prompts move-to; '?' toggles help overlay
+    // Up/Down/Home/End move focus; Ctrl+Up/Down move the selected item by 1; '?' toggles help
     if (selectionIndex.value !== rowIndex) {
         select(rowIndex)
     }
     if (e.key === 'ArrowUp') {
         e.preventDefault()
-        state.value = applyMoveDelta(state.value, e.ctrlKey ? -5 : -1)
+        if (e.ctrlKey) {
+            if (canMoveUp.value) moveUp()
+        } else {
+            state.value = moveSelectionBy(state.value, -1)
+        }
     } else if (e.key === 'ArrowDown') {
         e.preventDefault()
-        state.value = applyMoveDelta(state.value, e.ctrlKey ? 5 : 1)
+        if (e.ctrlKey) {
+            if (canMoveDown.value) moveDown()
+        } else {
+            state.value = moveSelectionBy(state.value, 1)
+        }
     } else if (e.key === 'Home') {
         e.preventDefault()
-        state.value = applyMoveTo(state.value, 0)
+        select(0)
     } else if (e.key === 'End') {
         e.preventDefault()
-        state.value = applyMoveTo(state.value, items.value.length - 1)
-    } else if (e.key === 'Enter') {
-        e.preventDefault()
-        openPositionPrompt()
+        select(items.value.length - 1)
     } else if (e.key === '?') {
         e.preventDefault()
-        helpOpen.value = true
+        helpOpen.value = !helpOpen.value
     }
 }
 
