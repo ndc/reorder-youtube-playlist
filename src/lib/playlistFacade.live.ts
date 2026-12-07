@@ -1,5 +1,6 @@
 import type { Playlist, VideoItem } from '../models/types'
 import { getAccessToken, clearAccessToken } from './youtubeAuth'
+import { parseISODuration } from './isoDuration'
 type FetchOptions = { retry401?: boolean; retries?: number; signal?: AbortSignal }
 async function ytFetch(path: string, init: RequestInit = {}, options: FetchOptions = {}) {
     const { retry401 = true, retries = 2, signal } = options
@@ -95,6 +96,8 @@ type PlaylistItemLite = {
     title: string
     channel: string
     dateAdded: string
+    /** Video's original publish date; absent for deleted/private videos */
+    dateUploaded: string | null
 }
 
 async function fetchAllPlaylistItems(playlistId: string): Promise<PlaylistItemLite[]> {
@@ -114,12 +117,36 @@ async function fetchAllPlaylistItems(playlistId: string): Promise<PlaylistItemLi
             const videoId = it.contentDetails?.videoId as string
             const title = it.snippet?.title as string
             const channel = (it.snippet?.videoOwnerChannelTitle as string) || ''
+            // playlistItem snippet.publishedAt = when the item was added to the playlist
             const dateAdded = it.snippet?.publishedAt as string
-            items.push({ id, etag, videoId, title, channel, dateAdded })
+            const dateUploaded = (it.contentDetails?.videoPublishedAt as string) || null
+            items.push({ id, etag, videoId, title, channel, dateAdded, dateUploaded })
         }
         pageToken = data.nextPageToken ?? ''
     } while (pageToken)
     return items
+}
+
+/**
+ * Fetch durations (seconds) for the given video ids via videos.list, 50 ids per request
+ * (1 quota unit each). Not called on load to avoid the extra API requests; kept for future use.
+ */
+export async function fetchDurations(videoIds: string[]): Promise<Map<string, number | null>> {
+    const out = new Map<string, number | null>()
+    const unique = [...new Set(videoIds.filter(Boolean))]
+    for (let i = 0; i < unique.length; i += 50) {
+        const q = new URLSearchParams({
+            part: 'contentDetails',
+            id: unique.slice(i, i + 50).join(','),
+            maxResults: '50',
+        })
+        const data = await ytFetch(`/videos?${q.toString()}`)
+        for (const v of data?.items ?? []) {
+            out.set(v.id as string, parseISODuration(v.contentDetails?.duration))
+        }
+    }
+    // Deleted/private videos are omitted from the response and stay unset (treated as null)
+    return out
 }
 
 export const livePlaylistFacade = {
@@ -138,9 +165,9 @@ export const livePlaylistFacade = {
             id: p.id, // playlistItemId for reordering
             title: p.title,
             channel: p.channel,
-            duration: null, // optional enhancement via videos.list
+            duration: null, // not fetched; see fetchDurations
             dateAdded: p.dateAdded,
-            dateUploaded: null,
+            dateUploaded: p.dateUploaded,
             originalIndex: i,
         }))
         return { playlist: { ...meta, itemCount: items.length }, items }
