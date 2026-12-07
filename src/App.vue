@@ -161,7 +161,7 @@
 </template>
 <script setup lang="ts">
 import { ref, computed, onMounted, watch, nextTick, onBeforeUnmount } from 'vue'
-import { playlistFacade } from './lib/playlistFacade'
+import { playlistFacade, playlistMode } from './lib/playlistFacade'
 import {
     initialState,
     setSelection,
@@ -186,8 +186,7 @@ const message = ref('')
 const messageType = ref<'ok' | 'err' | ''>('')
 const helpOpen = ref(false)
 const FIRST_VISIT_KEY = 'ryp:firstVisitShown'
-// Default to live; set VITE_YT_MODE="dev" to use the local facade
-const isLive = (import.meta as any).env?.VITE_YT_MODE !== 'dev'
+const isLive = playlistMode === 'live'
 const playlists = ref<Playlist[]>([])
 const playlistsLoading = ref(false)
 const selectedPlaylistId = ref<string>('')

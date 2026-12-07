@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { applyMoveItem, applyRemoveSelected, initialState } from '../../src/services/stateService'
+import {
+  applyMoveItem,
+  applyRemoveSelected,
+  initialState,
+  setSortRules,
+} from '../../src/services/stateService'
 import type { AppState } from '../../src/models/types'
 
 function stateWith(ids: string[], selectionIndex: number | null = null): AppState {
@@ -61,5 +66,19 @@ describe('applyRemoveSelected', () => {
   it('does nothing without a selection', () => {
     const s = stateWith(['a', 'b'])
     expect(applyRemoveSelected(s)).toBe(s)
+  })
+})
+
+describe('setSortRules', () => {
+  it('stores rules without marking the list dirty', () => {
+    const rules = [{ field: 'title', direction: 'asc', precedence: 1 }] as const
+    const out = setSortRules(stateWith(['a', 'b']), [...rules])
+    expect(out.sortRules).toEqual(rules)
+    expect(out.dirty).toBe(false)
+  })
+
+  it('keeps an existing dirty flag', () => {
+    const out = setSortRules({ ...stateWith(['a']), dirty: true }, [])
+    expect(out.dirty).toBe(true)
   })
 })
