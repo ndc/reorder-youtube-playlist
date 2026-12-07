@@ -127,7 +127,6 @@ export function usePlaylistEditor(facade: EditorFacade) {
                 selectionIndex:
                     sel == null || !items.length ? null : Math.min(sel, items.length - 1),
                 dirty: false,
-                lastAppliedAt: new Date().toISOString(),
             }
             snapshot.value = null
         } finally {

@@ -16,16 +16,10 @@ export type VideoItem = {
 export type SortField = 'channel' | 'duration' | 'dateAdded' | 'dateUploaded' | 'title'
 export type SortDirection = 'asc' | 'desc'
 export type SortRule = { field: SortField; direction: SortDirection; precedence: number }
-export type ReorderPlan = {
-    previewOrder: string[]
-    operations: { id: string; from: number; to: number }[]
-    canUndo: boolean
-}
 export type AppState = {
     selectedPlaylistId: string | null
     items: VideoItem[]
     selectionIndex: number | null
     sortRules: SortRule[]
     dirty: boolean
-    lastAppliedAt: string | null
 }

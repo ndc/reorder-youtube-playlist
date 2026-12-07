@@ -8,7 +8,6 @@ export function initialState(): AppState {
         selectionIndex: null,
         sortRules: [],
         dirty: false,
-        lastAppliedAt: null,
     }
 }
 

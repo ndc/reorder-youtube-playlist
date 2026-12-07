@@ -35,7 +35,7 @@
             <button @click="removeSelected" :disabled="!hasSelection">Delete</button>
             <button @click="toggleSortPanel">Multi-Sort</button>
             <button @click="undo" :disabled="!canUndo">Undo</button>
-            <button @click="() => openHelp()" aria-haspopup="dialog">Help</button>
+            <button @click="openHelp" aria-haspopup="dialog">Help</button>
             <button class="primary" @click="apply" :disabled="!dirty || applying">
                 Apply Changes
             </button>
@@ -256,12 +256,8 @@ function onHelpKey(e: KeyboardEvent) {
     }
 }
 
-function openHelp(force = false) {
+function openHelp() {
     helpOpen.value = true
-    if (force) return
-    try {
-        localStorage.setItem(FIRST_VISIT_KEY, '1')
-    } catch {}
 }
 function closeHelp() {
     helpOpen.value = false
@@ -432,10 +428,10 @@ onMounted(async () => {
             await load()
         }
     }
-    // Auto open help first visit
+    // Auto-open help on the first visit only
     try {
         if (!localStorage.getItem(FIRST_VISIT_KEY)) {
-            setTimeout(() => openHelp(true), 100)
+            setTimeout(openHelp, 100)
             localStorage.setItem(FIRST_VISIT_KEY, '1')
         }
     } catch {}
@@ -600,24 +596,6 @@ p.err {
     border: 1px solid #e5e7eb;
     padding: 0.3rem 0.6rem;
     border-radius: 4px;
-}
-.app-desc {
-    max-width: 65ch;
-    line-height: 1.4;
-    color: #374151;
-    font-size: 0.95rem;
-    margin: 0.35rem 0 0.9rem;
-}
-.sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-    border: 0;
 }
 .help-intro {
     font-size: 0.9rem;
