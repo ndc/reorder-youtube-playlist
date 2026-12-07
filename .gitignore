@@ -1,2 +1,11 @@
 node_modules
 dist
+
+# Local env overrides (e.g. VITE_YT_MODE=dev)
+.env.local
+.env.*.local
+
+# Test output
+test-results/
+playwright-report/
+coverage/
