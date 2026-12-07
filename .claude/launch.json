@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dev-fixture",
+      "runtimeExecutable": "pwsh",
+      "runtimeArgs": ["-NoProfile", "-Command", "$env:VITE_YT_MODE='dev'; npx vite --port 5179 --strictPort"],
+      "port": 5179
+    }
+  ]
+}

@@ -87,6 +87,7 @@
                 </ul>
                 <h4>Other Tips</h4>
                 <ul>
+                    <li>Drag an item with the mouse and drop it where you want it.</li>
                     <li>
                         Use Multi-Sort to sort by multiple fields, then fine-tune individual items.
                     </li>
@@ -123,7 +124,17 @@
             <li
                 v-for="(it, i) in items"
                 :key="it.id"
-                :class="{ selected: selectionIndex === i }"
+                :class="{
+                    selected: selectionIndex === i,
+                    dragging: dragFrom === i,
+                    'drop-before': dropGap === i && isRealMove,
+                    'drop-after': dropGap === i + 1 && i === items.length - 1 && isRealMove,
+                }"
+                draggable="true"
+                @dragstart="onDragStart($event, i)"
+                @dragover="onDragOver($event, i)"
+                @drop="onDrop($event)"
+                @dragend="onDragEnd"
                 role="option"
                 :aria-selected="selectionIndex === i"
                 @click="select(i)"
@@ -148,6 +159,7 @@ import {
     setSelection,
     applyMoveDelta,
     applyMoveTo,
+    applyMoveItem,
     moveSelectionBy,
     setSortRules,
 } from './services/stateService'
@@ -337,6 +349,48 @@ function onPositionSubmit(pos1: number) {
     captureSnapshot()
     state.value = applyMoveTo(state.value, pos1 - 1)
     showPosition.value = false
+}
+
+// Drag and drop: dragFrom is the row being dragged; dropGap is the insertion gap (0..items.length),
+// i.e. the dragged item will be placed before the row currently at dropGap.
+const dragFrom = ref<number | null>(null)
+const dropGap = ref<number | null>(null)
+const isRealMove = computed(
+    () =>
+        dragFrom.value != null &&
+        dropGap.value != null &&
+        dropGap.value !== dragFrom.value &&
+        dropGap.value !== dragFrom.value + 1
+)
+function onDragStart(e: DragEvent, i: number) {
+    dragFrom.value = i
+    select(i)
+    if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'move'
+        // Firefox requires data to be set for a drag to start
+        e.dataTransfer.setData('text/plain', items.value[i].id)
+    }
+}
+function onDragOver(e: DragEvent, i: number) {
+    if (dragFrom.value == null) return
+    e.preventDefault()
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    dropGap.value = e.clientY < rect.top + rect.height / 2 ? i : i + 1
+}
+function onDrop(e: DragEvent) {
+    e.preventDefault()
+    const from = dragFrom.value
+    const gap = dropGap.value
+    if (from != null && gap != null && isRealMove.value) {
+        captureSnapshot()
+        state.value = applyMoveItem(state.value, from, gap > from ? gap - 1 : gap)
+    }
+    onDragEnd()
+}
+function onDragEnd() {
+    dragFrom.value = null
+    dropGap.value = null
 }
 
 function onKey(e: KeyboardEvent, rowIndex: number) {
@@ -574,6 +628,15 @@ button:disabled {
 }
 .list li.selected {
     background: #f0f9ff;
+}
+.list li.dragging {
+    opacity: 0.4;
+}
+.list li.drop-before {
+    box-shadow: inset 0 2px 0 #2563eb;
+}
+.list li.drop-after {
+    box-shadow: inset 0 -2px 0 #2563eb;
 }
 .index {
     color: #999;
