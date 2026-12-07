@@ -21,9 +21,7 @@
             <span class="mode" :title="isLive ? 'Live YouTube API' : 'Fixture data'"
                 >Mode: {{ isLive ? 'live' : 'fixture' }}</span
             >
-            <button v-if="isLive" class="ghost" :disabled="signingOut" @click="signOut">
-                {{ signingOut ? 'Signing out…' : 'Sign out' }}
-            </button>
+            <button v-if="isLive" class="ghost" @click="signOut">Sign out</button>
             <button :disabled="loading || !selectedPlaylistId" @click="load()">Load</button>
             <button :disabled="!canMoveUp" @click="moveUp">Move Up</button>
             <button :disabled="!canMoveDown" @click="moveDown">Move Down</button>
@@ -175,7 +173,7 @@ import type { AppState, Playlist } from './models/types'
 import { usePlaylistEditor } from './composables/usePlaylistEditor'
 import MultiSortPanel from './components/MultiSortPanel.vue'
 import PositionPrompt from './components/PositionPrompt.vue'
-import { revokeAccess } from './lib/youtubeAuth'
+import { preloadGis, signOut as forgetGoogleToken } from './lib/youtubeAuth'
 
 const editor = usePlaylistEditor(playlistFacade)
 const { state, pendingDeleteIds, canUndo, loading, applying } = editor
@@ -188,7 +186,6 @@ const isLive = playlistMode === 'live'
 const playlists = ref<Playlist[]>([])
 const playlistsLoading = ref(false)
 const selectedPlaylistId = ref<string>('')
-const signingOut = ref(false)
 const retry = ref<null | (() => void)>(null)
 
 const items = computed(() => state.value.items)
@@ -421,8 +418,11 @@ function clearMessage() {
 let removeUnloadGuard: (() => void) | null = null
 onMounted(async () => {
     // In fixture mode, auto-list and auto-load for convenience. In live mode, defer auth/listing
-    // until the user clicks Refresh to avoid popup blockers.
-    if (!isLive) {
+    // until the user clicks Refresh to avoid popup blockers, but load the sign-in script now so
+    // that click can open its popup immediately.
+    if (isLive) {
+        preloadGis()
+    } else {
         await listPlaylists()
         if (selectedPlaylistId.value) {
             await load()
@@ -449,6 +449,9 @@ onBeforeUnmount(() => removeUnloadGuard?.())
 
 function humanizeError(context: 'load' | 'apply', e: unknown): string {
     const code = e instanceof Error ? e.message : String(e)
+    if (code.includes('popup-blocked'))
+        return 'The Google sign-in window was blocked. Allow pop-ups for this site and try again.'
+    if (code.includes('sign-in-cancelled')) return 'Google sign-in was cancelled.'
     if (code.includes('permission-denied'))
         return 'Permission denied. Check access to this playlist.'
     if (code.includes('quota-exceeded')) return 'Quota exceeded. Please wait and try again later.'
@@ -481,20 +484,12 @@ async function listPlaylists() {
     }
 }
 
-async function signOut() {
-    signingOut.value = true
+function signOut() {
     clearMessage()
-    try {
-        await revokeAccess()
-        // Reset UI selection/state for safety
-        playlists.value = []
-        selectedPlaylistId.value = ''
-        editor.reset()
-    } catch {
-        showError('Sign-out failed. Please try again.')
-    } finally {
-        signingOut.value = false
-    }
+    forgetGoogleToken()
+    playlists.value = []
+    selectedPlaylistId.value = ''
+    editor.reset()
 }
 </script>
 <style scoped>
