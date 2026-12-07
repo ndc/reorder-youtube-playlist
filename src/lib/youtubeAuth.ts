@@ -98,11 +98,6 @@ export function clearAccessToken() {
     } catch {}
 }
 
-export function hasCachedAccessToken(): boolean {
-    const token = loadStoredToken()
-    return Boolean(token)
-}
-
 export async function revokeAccess(): Promise<void> {
     await loadGis()
     const google = (window as any).google
