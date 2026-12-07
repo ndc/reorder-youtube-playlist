@@ -18,7 +18,8 @@ async function ytFetch(path: string, init: RequestInit = {}, options: FetchOptio
             signal,
         })
         if (resp.ok) {
-            return resp.json()
+            // DELETE returns 204 No Content
+            return resp.status === 204 ? null : resp.json()
         }
         const status = resp.status
         let reason = ''
@@ -173,5 +174,11 @@ export const livePlaylistFacade = {
             })
         }
         return { success: true, message: 'Applied' }
+    },
+    async deleteItems(_playlistId: string, ids: string[]): Promise<void> {
+        // playlistItems.delete removes the entry from the playlist (not the video itself).
+        for (const id of ids) {
+            await ytFetch(`/playlistItems?id=${encodeURIComponent(id)}`, { method: 'DELETE' })
+        }
     },
 }

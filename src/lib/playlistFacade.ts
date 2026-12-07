@@ -96,6 +96,14 @@ const fixtureFacade = {
         p.version += 1
         return { success: true, message: 'Applied' }
     },
+    async deleteItems(playlistId: string, ids: string[]): Promise<void> {
+        const p = getPlaylistOrThrow(playlistId)
+        if (ids.some((id) => !p.items[id])) throw new Error('precondition-failed')
+        const drop = new Set(ids)
+        p.order = p.order.filter((id) => !drop.has(id))
+        for (const id of ids) delete p.items[id]
+        p.version += 1
+    },
 }
 
 let selected: typeof fixtureFacade | undefined

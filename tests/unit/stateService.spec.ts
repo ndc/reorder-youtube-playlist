@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { applyMoveItem, initialState } from '../../src/services/stateService'
+import { applyMoveItem, applyRemoveSelected, initialState } from '../../src/services/stateService'
 import type { AppState } from '../../src/models/types'
 
 function stateWith(ids: string[], selectionIndex: number | null = null): AppState {
@@ -35,5 +35,31 @@ describe('applyMoveItem', () => {
   it('ignores an out-of-range source index', () => {
     const s = stateWith(['a', 'b'])
     expect(applyMoveItem(s, 5, 0)).toBe(s)
+  })
+})
+
+describe('applyRemoveSelected', () => {
+  it('removes the selected item and selects the next one', () => {
+    const out = applyRemoveSelected(stateWith(['a', 'b', 'c'], 1))
+    expect(order(out)).toEqual(['a', 'c'])
+    expect(out.selectionIndex).toBe(1)
+    expect(out.dirty).toBe(true)
+  })
+
+  it('selects the new last item when removing the last one', () => {
+    const out = applyRemoveSelected(stateWith(['a', 'b', 'c'], 2))
+    expect(order(out)).toEqual(['a', 'b'])
+    expect(out.selectionIndex).toBe(1)
+  })
+
+  it('clears selection when the list becomes empty', () => {
+    const out = applyRemoveSelected(stateWith(['a'], 0))
+    expect(order(out)).toEqual([])
+    expect(out.selectionIndex).toBeNull()
+  })
+
+  it('does nothing without a selection', () => {
+    const s = stateWith(['a', 'b'])
+    expect(applyRemoveSelected(s)).toBe(s)
   })
 })

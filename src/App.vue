@@ -32,12 +32,16 @@
             <button @click="openPositionPrompt" aria-haspopup="dialog" :disabled="!hasSelection">
                 Move To Position…
             </button>
+            <button @click="removeSelected" :disabled="!hasSelection">Delete</button>
             <button @click="toggleSortPanel">Multi-Sort</button>
             <button @click="undo" :disabled="!canUndo">Undo</button>
             <button @click="() => openHelp()" aria-haspopup="dialog">Help</button>
             <button class="primary" @click="apply" :disabled="!dirty || applying">
                 Apply Changes
             </button>
+            <span v-if="pendingDeleteIds.length" class="pending">
+                {{ pendingDeleteIds.length }} item(s) will be removed on Apply
+            </span>
         </section>
 
         <p
@@ -82,6 +86,7 @@
                     <li><strong>Up / Down</strong>: Select previous / next item</li>
                     <li><strong>Home / End</strong>: Select first / last item</li>
                     <li><strong>Ctrl+Up / Ctrl+Down</strong>: Move selected item up / down by 1</li>
+                    <li><strong>Delete</strong>: Remove selected item from the playlist</li>
                     <li><strong>?</strong>: Toggle this help</li>
                     <li>To move an item to a specific position, use “Move To Position…”.</li>
                 </ul>
@@ -91,7 +96,10 @@
                     <li>
                         Use Multi-Sort to sort by multiple fields, then fine-tune individual items.
                     </li>
-                    <li>Changes are not saved until you click Apply Changes.</li>
+                    <li>
+                        Changes (including deletions) are not saved until you click Apply
+                        Changes. Deleting removes the item from the playlist, not the video itself.
+                    </li>
                     <li>
                         If the playlist changed elsewhere, you'll see a precondition message—reload
                         and re-apply.
@@ -162,6 +170,7 @@ import {
     applyMoveItem,
     moveSelectionBy,
     setSortRules,
+    applyRemoveSelected,
 } from './services/stateService'
 import { stableMultiSort } from './services/sortService'
 import type { AppState } from './models/types'
@@ -196,6 +205,12 @@ const items = computed(() => state.value.items)
 const selectionIndex = computed(() => state.value.selectionIndex)
 const dirty = computed(() => state.value.dirty)
 const sortRules = computed(() => state.value.sortRules)
+// Item ids as last loaded from the playlist; anything missing from `items` is a pending deletion.
+const loadedIds = ref<string[]>([])
+const pendingDeleteIds = computed(() => {
+    const present = new Set(items.value.map((i) => i.id))
+    return loadedIds.value.filter((id) => !present.has(id))
+})
 
 const hasSelection = computed(() => selectionIndex.value != null)
 const canMoveUp = computed(() => hasSelection.value && (selectionIndex.value as number) > 0)
@@ -308,6 +323,7 @@ async function load() {
         lastActionKind = 'load'
         lastAction = async () => {
             const { items: loaded } = await playlistFacade.loadPlaylist(pid)
+            loadedIds.value = loaded.map((i) => i.id)
             state.value = {
                 ...state.value,
                 selectedPlaylistId: pid,
@@ -341,6 +357,11 @@ function moveBottom() {
     if (selectionIndex.value == null) return
     captureSnapshot()
     state.value = applyMoveTo(state.value, items.value.length - 1)
+}
+function removeSelected() {
+    if (selectionIndex.value == null) return
+    captureSnapshot()
+    state.value = applyRemoveSelected(state.value)
 }
 function openPositionPrompt() {
     if (selectionIndex.value != null) showPosition.value = true
@@ -418,6 +439,9 @@ function onKey(e: KeyboardEvent, rowIndex: number) {
     } else if (e.key === 'End') {
         e.preventDefault()
         select(items.value.length - 1)
+    } else if (e.key === 'Delete') {
+        e.preventDefault()
+        removeSelected()
     } else if (e.key === '?') {
         e.preventDefault()
         helpOpen.value = !helpOpen.value
@@ -427,17 +451,38 @@ function onKey(e: KeyboardEvent, rowIndex: number) {
 async function apply() {
     clearMessage()
     if (!dirty.value || !state.value.selectedPlaylistId) return
+    const toDelete = pendingDeleteIds.value
+    if (
+        toDelete.length &&
+        !window.confirm(
+            `Remove ${toDelete.length} item(s) from the playlist on YouTube? This cannot be undone.`
+        )
+    )
+        return
     applying.value = true
     try {
         lastActionKind = 'apply'
         lastAction = async () => {
+            const pid = state.value.selectedPlaylistId!
             const order = state.value.items.map((i: { id: string }) => i.id)
-            const res = await playlistFacade.applyReorder(state.value.selectedPlaylistId!, order)
+            const deleting = pendingDeleteIds.value
+            if (deleting.length) {
+                await playlistFacade.deleteItems(pid, deleting)
+                // Record success so a retry after a later failure doesn't re-delete
+                const gone = new Set(deleting)
+                loadedIds.value = loadedIds.value.filter((id) => !gone.has(id))
+            }
+            // Skip the (quota-expensive) reorder if only deletions were made
+            const unchanged =
+                order.length === loadedIds.value.length &&
+                order.every((id, i) => id === loadedIds.value[i])
+            const res: { success: boolean; message?: string } = unchanged
+                ? { success: true }
+                : await playlistFacade.applyReorder(pid, order)
             if (res.success) {
                 showOk('Applied successfully')
-                const { items: reloaded } = await playlistFacade.loadPlaylist(
-                    state.value.selectedPlaylistId!
-                )
+                const { items: reloaded } = await playlistFacade.loadPlaylist(pid)
+                loadedIds.value = reloaded.map((i) => i.id)
                 state.value = {
                     ...state.value,
                     items: reloaded,
@@ -650,6 +695,11 @@ button:disabled {
 }
 p.ok {
     color: #166534;
+}
+.pending {
+    align-self: center;
+    color: #991b1b;
+    font-size: 0.9rem;
 }
 p.err {
     color: #991b1b;
