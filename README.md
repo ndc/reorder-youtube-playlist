@@ -14,7 +14,8 @@ The current mode is shown next to the playlist picker.
 
 ## Prerequisites
 
-- Node.js 20.19+ or 22.12+ (required by Vite 7)
+- Node.js 26 LTS recommended (pinned in `.nvmrc` for nvm / fnm); 22.12+ is the minimum the
+  tooling supports
 - npm 10+
 
 ```powershell
@@ -124,7 +125,8 @@ public/                         Privacy policy and terms pages
 
 ## Troubleshooting
 
-- **Engine warnings on install:** use Node 20.19+ or 22.12+.
+- **Engine warnings on install:** your Node is older than 22.12; switch to Node 26 LTS (e.g.
+  `nvm use` in the repo root).
 - **No playlists listed in live mode:** make sure the Google account has a YouTube channel and you
   accepted the requested permission, then click **Refresh** again. Allow pop-ups for the site if
   the sign-in window doesn't appear.
