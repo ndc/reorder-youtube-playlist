@@ -47,8 +47,9 @@ export function applyMoveItem(state: AppState, from: number, to: number): AppSta
     return { ...state, items: reordered, selectionIndex: newIndex, dirty: true }
 }
 
+/** Store the multi-sort rules. Editing rules doesn't reorder anything, so `dirty` is unchanged. */
 export function setSortRules(state: AppState, rules: SortRule[]): AppState {
-    return { ...state, sortRules: rules, dirty: true }
+    return { ...state, sortRules: rules }
 }
 
 /** Remove the selected item from the working list (staged until Apply). Selects the next item. */

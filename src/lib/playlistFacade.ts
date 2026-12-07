@@ -107,17 +107,17 @@ const fixtureFacade = {
 }
 
 let selected: typeof fixtureFacade | undefined
-try {
-    const env: any = (import.meta as any).env || {}
-    const isTest = Boolean(env?.TEST || env?.MODE === 'test')
-    // Default to live unless explicitly in dev (fixture) or running tests
-    if (!isTest && env?.VITE_YT_MODE !== 'dev') {
+// Default to live unless explicitly in dev (fixture) or running tests
+if (import.meta.env.MODE !== 'test' && import.meta.env.VITE_YT_MODE !== 'dev') {
+    try {
         const mod = await import('./playlistFacade.live')
         selected = mod.livePlaylistFacade
+    } catch (e) {
+        // Fall back to fixture data; `playlistMode` reports it so the UI doesn't claim "live"
+        console.error('Failed to load live YouTube facade; using fixture data', e)
     }
-} catch {
-    // fallback to fixture on any error
-    selected = undefined
 }
 
 export const playlistFacade = selected ?? fixtureFacade
+/** Which facade is actually in use. The UI must read this rather than re-checking env vars. */
+export const playlistMode: 'live' | 'fixture' = selected ? 'live' : 'fixture'

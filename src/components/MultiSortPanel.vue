@@ -8,10 +8,10 @@
         <div v-if="localRules.length === 0" class="empty">No rules yet. Add one below.</div>
         <ul class="rules">
             <li v-for="(r, idx) in localRules" :key="idx">
-                <select v-model="r.field">
+                <select v-model="r.field" @change="emitRules">
                     <option v-for="f in fields" :key="f" :value="f">{{ fieldLabels[f] }}</option>
                 </select>
-                <select v-model="r.direction">
+                <select v-model="r.direction" @change="emitRules">
                     <option value="asc">asc</option>
                     <option value="desc">desc</option>
                 </select>
