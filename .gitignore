@@ -6,6 +6,4 @@ dist
 .env.*.local
 
 # Test output
-test-results/
-playwright-report/
 coverage/

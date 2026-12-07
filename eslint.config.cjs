@@ -6,7 +6,7 @@ const prettier = require('eslint-config-prettier')
 const globals = require('globals')
 
 module.exports = [
-    { ignores: ['dist/**', 'node_modules/**', 'test-results/**', 'playwright-report/**'] },
+    { ignores: ['dist/**', 'node_modules/**'] },
     js.configs.recommended,
     ...tsPlugin.configs['flat/recommended'],
     ...vue.configs['flat/recommended'],
@@ -26,7 +26,7 @@ module.exports = [
         },
     },
     {
-        files: ['*.config.{ts,cjs}', 'vitest.setup.ts'],
+        files: ['*.config.{ts,cjs}'],
         languageOptions: { globals: { ...globals.node } },
     },
     {
