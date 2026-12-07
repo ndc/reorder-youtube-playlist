@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { moveToPosition } from '../../src/services/reorderService'
 import { stableMultiSort } from '../../src/services/sortService'
-import { initialState, setSelection, applyMoveDelta, applyMoveTo } from '../../src/services/stateService'
+import { initialState, setSelection, applyMoveDelta, applyMoveTo, moveSelectionBy } from '../../src/services/stateService'
 import type { VideoItem, SortRule } from '../../src/models/types'
 import { playlistFacade } from '../../src/lib/playlistFacade'
 
@@ -25,8 +25,25 @@ describe('UI Contracts', () => {
     state = setSelection(state, 1) // select 'b'
     state = applyMoveDelta(state, 1) // Ctrl+Down equivalent
     expect(state.items.map(i => i.id)).toEqual(['a', 'c', 'b'])
-    state = applyMoveTo(state, 0) // Move to position 0
+    state = applyMoveTo(state, 0) // Move To Position button
     expect(state.items.map(i => i.id)).toEqual(['b', 'a', 'c'])
+  })
+
+  it('Up/Down/Home/End move selection only (contract via state service)', () => {
+    const items: VideoItem[] = ['a', 'b', 'c'].map((id, i) => ({
+      id, title: id.toUpperCase(), channel: 'X', duration: 10, dateAdded: '2025-01-01', dateUploaded: '2024-01-01', originalIndex: i,
+    }))
+    let state = { ...initialState(), items, selectionIndex: 1 }
+    state = moveSelectionBy(state, 1) // Down
+    expect(state.selectionIndex).toBe(2)
+    state = moveSelectionBy(state, 1) // Down at end clamps
+    expect(state.selectionIndex).toBe(2)
+    state = moveSelectionBy(state, -5) // Up past start clamps
+    expect(state.selectionIndex).toBe(0)
+    state = setSelection(state, state.items.length - 1) // End
+    expect(state.selectionIndex).toBe(2)
+    expect(state.items.map(i => i.id)).toEqual(['a', 'b', 'c'])
+    expect(state.dirty).toBe(false)
   })
 
   it('multi-sort applies deterministic ordering with stable ties (contract via sort service)', () => {

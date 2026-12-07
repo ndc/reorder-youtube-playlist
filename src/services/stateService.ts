@@ -16,6 +16,14 @@ export function setSelection(state: AppState, index: number | null): AppState {
     return { ...state, selectionIndex: index }
 }
 
+/** Move the selection (focus) by `delta`, clamped to the list. Does not reorder or mark dirty. */
+export function moveSelectionBy(state: AppState, delta: number): AppState {
+    if (!state.items.length) return state
+    const from = state.selectionIndex ?? 0
+    const to = Math.max(0, Math.min(state.items.length - 1, from + delta))
+    return { ...state, selectionIndex: to }
+}
+
 export function applyMoveDelta(state: AppState, delta: number): AppState {
     if (state.selectionIndex == null) return state
     const ids = state.items.map((i) => i.id)
