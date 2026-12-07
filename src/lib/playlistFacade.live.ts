@@ -1,6 +1,7 @@
 import type { Playlist, VideoItem } from '../models/types'
 import { getAccessToken, clearAccessToken } from './youtubeAuth'
 import { parseISODuration } from './isoDuration'
+import { planMoves } from '../services/reorderService'
 type FetchOptions = { retry401?: boolean; retries?: number; signal?: AbortSignal }
 async function ytFetch(path: string, init: RequestInit = {}, options: FetchOptions = {}) {
     const { retry401 = true, retries = 2, signal } = options
@@ -91,7 +92,6 @@ async function listMinePlaylists(): Promise<Playlist[]> {
 
 type PlaylistItemLite = {
     id: string
-    etag: string | null
     videoId: string
     title: string
     channel: string
@@ -113,14 +113,13 @@ async function fetchAllPlaylistItems(playlistId: string): Promise<PlaylistItemLi
         const data = await ytFetch(`/playlistItems?${q.toString()}`)
         for (const it of data.items ?? []) {
             const id = it.id as string
-            const etag = (it.etag as string) || null
             const videoId = it.contentDetails?.videoId as string
             const title = it.snippet?.title as string
             const channel = (it.snippet?.videoOwnerChannelTitle as string) || ''
             // playlistItem snippet.publishedAt = when the item was added to the playlist
             const dateAdded = it.snippet?.publishedAt as string
             const dateUploaded = (it.contentDetails?.videoPublishedAt as string) || null
-            items.push({ id, etag, videoId, title, channel, dateAdded, dateUploaded })
+            items.push({ id, videoId, title, channel, dateAdded, dateUploaded })
         }
         pageToken = data.nextPageToken ?? ''
     } while (pageToken)
@@ -176,28 +175,35 @@ export const livePlaylistFacade = {
         playlistId: string,
         newOrder: string[]
     ): Promise<{ success: boolean; message?: string }> {
-        // Need mapping from playlistItem.id -> videoId to satisfy update payload
+        // Re-read the live order right before writing: it is the precondition check (the playlist
+        // must hold exactly the ids we are reordering) and the starting point for the move plan.
+        // Because the plan is computed from the live order, a retry after a partial failure only
+        // sends the moves that are still needed.
         const current = await fetchAllPlaylistItems(playlistId)
         const byId = new Map(current.map((ci) => [ci.id, ci]))
         if (newOrder.length !== current.length || newOrder.some((id) => !byId.has(id))) {
             throw new Error('precondition-failed')
         }
-        // Apply updates sequentially to set snippet.position
-        for (let i = 0; i < newOrder.length; i++) {
-            const itemId = newOrder[i]
-            const ci = byId.get(itemId)!
+        // Each update costs 50 quota units, so only move the items that need it (n - LIS moves).
+        // No If-Match header: every move shifts other items' positions, so etags read above go
+        // stale after the first update and would make later updates fail mid-way.
+        const moves = planMoves(
+            current.map((ci) => ci.id),
+            newOrder
+        )
+        for (const { id, position } of moves) {
+            const ci = byId.get(id)!
             const body = {
                 id: ci.id,
                 snippet: {
                     playlistId,
-                    position: i,
+                    position,
                     resourceId: { kind: 'youtube#video', videoId: ci.videoId },
                 },
             }
             await ytFetch(`/playlistItems?part=snippet`, {
                 method: 'PUT',
                 body: JSON.stringify(body),
-                headers: ci.etag ? { 'If-Match': ci.etag } : undefined,
             })
         }
         return { success: true, message: 'Applied' }
