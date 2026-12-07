@@ -6,7 +6,7 @@ type FetchOptions = { retry401?: boolean; retries?: number; signal?: AbortSignal
 async function ytFetch(path: string, init: RequestInit = {}, options: FetchOptions = {}) {
     const { retry401 = true, retries = 2, signal } = options
     let attempts = 0
-    let lastErr: any
+    let lastErr: Error | undefined
     while (attempts <= retries) {
         attempts++
         const token = await getAccessToken(['https://www.googleapis.com/auth/youtube'])

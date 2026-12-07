@@ -14,7 +14,14 @@ import type { AppState } from '../../src/models/types'
 function stateWith(ids: string[], selectionIndex: number | null = null): AppState {
     return {
         ...initialState(),
-        items: ids.map((id) => ({ id, title: id }) as any),
+        items: ids.map((id) => ({
+            id,
+            title: id,
+            channel: '',
+            duration: null,
+            dateAdded: '',
+            dateUploaded: null,
+        })),
         selectionIndex,
     }
 }

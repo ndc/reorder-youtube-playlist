@@ -16,11 +16,11 @@
                     <option value="desc">desc</option>
                 </select>
                 <span class="prec">#{{ idx + 1 }}</span>
-                <button class="ghost" @click="move(idx, -1)" :disabled="idx === 0">↑</button>
+                <button class="ghost" :disabled="idx === 0" @click="move(idx, -1)">↑</button>
                 <button
                     class="ghost"
-                    @click="move(idx, 1)"
                     :disabled="idx === localRules.length - 1"
+                    @click="move(idx, 1)"
                 >
                     ↓
                 </button>
@@ -38,7 +38,7 @@
                 <option value="desc">desc</option>
             </select>
             <button @click="add">Add</button>
-            <button class="primary" @click="applySort" :disabled="localRules.length === 0">
+            <button class="primary" :disabled="localRules.length === 0" @click="applySort">
                 Apply Sort
             </button>
         </div>

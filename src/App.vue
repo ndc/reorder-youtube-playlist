@@ -14,29 +14,29 @@
                         </option>
                     </select>
                 </label>
-                <button class="ghost" @click="listPlaylists" :disabled="playlistsLoading">
+                <button class="ghost" :disabled="playlistsLoading" @click="listPlaylists">
                     {{ playlistsLoading ? 'Loading…' : 'Refresh' }}
                 </button>
             </div>
             <span class="mode" :title="isLive ? 'Live YouTube API' : 'Fixture data'"
                 >Mode: {{ isLive ? 'live' : 'fixture' }}</span
             >
-            <button v-if="isLive" class="ghost" @click="signOut" :disabled="signingOut">
+            <button v-if="isLive" class="ghost" :disabled="signingOut" @click="signOut">
                 {{ signingOut ? 'Signing out…' : 'Sign out' }}
             </button>
-            <button @click="load()" :disabled="loading || !selectedPlaylistId">Load</button>
-            <button @click="moveUp" :disabled="!canMoveUp">Move Up</button>
-            <button @click="moveDown" :disabled="!canMoveDown">Move Down</button>
-            <button @click="moveTop" :disabled="!hasSelection">Move To Top</button>
-            <button @click="moveBottom" :disabled="!hasSelection">Move To Bottom</button>
-            <button @click="openPositionPrompt" aria-haspopup="dialog" :disabled="!hasSelection">
+            <button :disabled="loading || !selectedPlaylistId" @click="load()">Load</button>
+            <button :disabled="!canMoveUp" @click="moveUp">Move Up</button>
+            <button :disabled="!canMoveDown" @click="moveDown">Move Down</button>
+            <button :disabled="!hasSelection" @click="moveTop">Move To Top</button>
+            <button :disabled="!hasSelection" @click="moveBottom">Move To Bottom</button>
+            <button aria-haspopup="dialog" :disabled="!hasSelection" @click="openPositionPrompt">
                 Move To Position…
             </button>
-            <button @click="removeSelected" :disabled="!hasSelection">Delete</button>
+            <button :disabled="!hasSelection" @click="removeSelected">Delete</button>
             <button @click="toggleSortPanel">Multi-Sort</button>
-            <button @click="undo" :disabled="!canUndo">Undo</button>
-            <button @click="openHelp" aria-haspopup="dialog">Help</button>
-            <button class="primary" @click="apply" :disabled="!dirty || applying">
+            <button :disabled="!canUndo" @click="undo">Undo</button>
+            <button aria-haspopup="dialog" @click="openHelp">Help</button>
+            <button class="primary" :disabled="!dirty || applying" @click="apply">
                 Apply Changes
             </button>
             <span v-if="pendingDeleteIds.length" class="pending">
@@ -50,7 +50,7 @@
             :class="{ ok: messageType === 'ok', err: messageType === 'err' }"
         >
             {{ message }}
-            <button v-if="retry" class="ghost" @click="doRetry" :disabled="applying || loading">
+            <button v-if="retry" class="ghost" :disabled="applying || loading" @click="doRetry">
                 Retry
             </button>
         </p>
@@ -123,15 +123,17 @@
         />
 
         <ol
-            class="list"
             v-if="items.length"
+            class="list"
             role="listbox"
             aria-label="Playlist items"
             :aria-activedescendant="activeDesc"
         >
             <li
                 v-for="(it, i) in items"
+                :id="'item-' + it.id"
                 :key="it.id"
+                :ref="assignItemRef(i)"
                 :class="{
                     selected: selectionIndex === i,
                     dragging: dragFrom === i,
@@ -139,17 +141,15 @@
                     'drop-after': dropGap === i + 1 && i === items.length - 1 && isRealMove,
                 }"
                 draggable="true"
+                role="option"
+                :aria-selected="selectionIndex === i"
+                :tabindex="selectionIndex === i ? 0 : -1"
                 @dragstart="onDragStart($event, i)"
                 @dragover="onDragOver($event, i)"
                 @drop="onDrop($event)"
                 @dragend="onDragEnd"
-                role="option"
-                :aria-selected="selectionIndex === i"
                 @click="select(i)"
-                :tabindex="selectionIndex === i ? 0 : -1"
                 @keydown="onKey($event, i)"
-                :id="'item-' + it.id"
-                :ref="assignItemRef(i)"
             >
                 <span class="index">{{ i + 1 }}.</span>
                 <span class="title">{{ it.title }}</span>
