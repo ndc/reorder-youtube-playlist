@@ -50,3 +50,12 @@ export function applyMoveItem(state: AppState, from: number, to: number): AppSta
 export function setSortRules(state: AppState, rules: SortRule[]): AppState {
     return { ...state, sortRules: rules, dirty: true }
 }
+
+/** Remove the selected item from the working list (staged until Apply). Selects the next item. */
+export function applyRemoveSelected(state: AppState): AppState {
+    const i = state.selectionIndex
+    if (i == null || i < 0 || i >= state.items.length) return state
+    const items = state.items.filter((_, idx) => idx !== i)
+    const selectionIndex = items.length ? Math.min(i, items.length - 1) : null
+    return { ...state, items, selectionIndex, dirty: true }
+}
