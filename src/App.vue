@@ -59,10 +59,16 @@
         />
 
         <div v-if="helpOpen" class="overlay" @click.self="closeHelp()">
-            <div class="modal" role="dialog" aria-modal="true" aria-labelledby="kbd-title">
+            <div
+                class="modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="kbd-title"
+                @keydown="onHelpKey"
+            >
                 <header>
                     <h3 id="kbd-title">Help & Shortcuts</h3>
-                    <button class="ghost" @click="closeHelp()">Close</button>
+                    <button ref="helpCloseBtn" class="ghost" @click="closeHelp()">Close</button>
                 </header>
                 <p class="help-intro">
                     Load a YouTube playlist, reorder items with keyboard (or the buttons),
@@ -97,14 +103,6 @@
                 >
             </div>
         </div>
-
-        <PositionPrompt
-            v-if="showPosition"
-            :max="items.length"
-            :initial="(selectionIndex ?? 0) + 1"
-            @submit="onPositionSubmit"
-            @close="showPosition = false"
-        />
 
         <PositionPrompt
             v-if="showPosition"
@@ -231,11 +229,33 @@ function assignItemRef(index: number) {
 const activeDesc = computed(() =>
     selectionIndex.value != null ? `item-${state.value.items[selectionIndex.value].id}` : undefined
 )
-watch(selectionIndex, async (i: number | null) => {
-    if (i == null) return
+async function focusSelected() {
     await nextTick()
-    itemRefs.value[i]?.focus()
+    if (selectionIndex.value != null) itemRefs.value[selectionIndex.value]?.focus()
+}
+watch(selectionIndex, (i: number | null) => {
+    if (i != null) focusSelected()
 })
+
+// Move focus into the help dialog when it opens (so Esc / ? work there) and back to the list on close.
+const helpCloseBtn = ref<HTMLButtonElement | null>(null)
+watch(helpOpen, async (open) => {
+    if (open) {
+        await nextTick()
+        helpCloseBtn.value?.focus()
+    } else {
+        focusSelected()
+    }
+})
+watch(showPosition, (open) => {
+    if (!open) focusSelected()
+})
+function onHelpKey(e: KeyboardEvent) {
+    if (e.key === 'Escape' || e.key === '?') {
+        e.preventDefault()
+        closeHelp()
+    }
+}
 
 function openHelp(force = false) {
     helpOpen.value = true
