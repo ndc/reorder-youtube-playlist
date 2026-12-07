@@ -1,5 +1,5 @@
 <template>
-    <div class="overlay" @click.self="$emit('close')">
+    <div class="overlay" @click.self="$emit('close')" @keydown.esc.prevent="$emit('close')">
         <div class="modal" role="dialog" aria-modal="true" aria-labelledby="pos-title">
             <header>
                 <h3 id="pos-title">Move To Position</h3>
