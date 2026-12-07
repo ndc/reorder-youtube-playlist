@@ -28,6 +28,7 @@
             <button @click="moveUp" :disabled="!canMoveUp">Move Up</button>
             <button @click="moveDown" :disabled="!canMoveDown">Move Down</button>
             <button @click="moveTop" :disabled="!hasSelection">Move To Top</button>
+            <button @click="moveBottom" :disabled="!hasSelection">Move To Bottom</button>
             <button @click="openPositionPrompt" aria-haspopup="dialog" :disabled="!hasSelection">
                 Move To Position…
             </button>
@@ -323,6 +324,11 @@ function moveTop() {
     if (selectionIndex.value == null) return
     captureSnapshot()
     state.value = applyMoveTo(state.value, 0)
+}
+function moveBottom() {
+    if (selectionIndex.value == null) return
+    captureSnapshot()
+    state.value = applyMoveTo(state.value, items.value.length - 1)
 }
 function openPositionPrompt() {
     if (selectionIndex.value != null) showPosition.value = true
