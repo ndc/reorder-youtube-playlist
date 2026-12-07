@@ -9,7 +9,7 @@
         <ul class="rules">
             <li v-for="(r, idx) in localRules" :key="idx">
                 <select v-model="r.field">
-                    <option v-for="f in fields" :key="f" :value="f">{{ f }}</option>
+                    <option v-for="f in fields" :key="f" :value="f">{{ fieldLabels[f] }}</option>
                 </select>
                 <select v-model="r.direction">
                     <option value="asc">asc</option>
@@ -31,7 +31,7 @@
         <div class="actions">
             <select v-model="newField">
                 <option disabled value="">Add field…</option>
-                <option v-for="f in fields" :key="f" :value="f">{{ f }}</option>
+                <option v-for="f in fields" :key="f" :value="f">{{ fieldLabels[f] }}</option>
             </select>
             <select v-model="newDirection">
                 <option value="asc">asc</option>
@@ -51,7 +51,14 @@ import type { SortRule, SortField, SortDirection } from '../models/types'
 const props = defineProps<{ rules: SortRule[] }>()
 const emit = defineEmits<{ 'update:rules': [SortRule[]]; 'apply-sort': []; close: [] }>()
 
-const fields: SortField[] = ['channel', 'title', 'duration', 'dateAdded', 'dateUploaded']
+// Duration is omitted: live mode doesn't fetch it (would need an extra videos.list call).
+const fieldLabels: Partial<Record<SortField, string>> = {
+    channel: 'Channel',
+    title: 'Title',
+    dateAdded: 'Date added to playlist',
+    dateUploaded: 'Video upload date',
+}
+const fields = Object.keys(fieldLabels) as SortField[]
 const localRules = ref<SortRule[]>(
     props.rules?.map(({ field, direction }, i) => ({ field, direction, precedence: i + 1 })) ?? []
 )
