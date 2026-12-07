@@ -34,10 +34,16 @@ export function applyMoveDelta(state: AppState, delta: number): AppState {
 
 export function applyMoveTo(state: AppState, to: number): AppState {
     if (state.selectionIndex == null) return state
+    return applyMoveItem(state, state.selectionIndex, to)
+}
+
+/** Move the item at `from` to index `to` (clamped) and select it. Used by drag and drop. */
+export function applyMoveItem(state: AppState, from: number, to: number): AppState {
+    if (from < 0 || from >= state.items.length) return state
     const ids = state.items.map((i) => i.id)
-    const order = moveToPosition(ids, state.selectionIndex, to)
+    const order = moveToPosition(ids, from, to)
     const reordered = order.map((id) => state.items.find((it) => it.id === id)!)
-    const newIndex = order.indexOf(ids[state.selectionIndex])
+    const newIndex = order.indexOf(ids[from])
     return { ...state, items: reordered, selectionIndex: newIndex, dirty: true }
 }
 
