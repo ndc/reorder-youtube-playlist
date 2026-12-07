@@ -1,16 +1,21 @@
 # Reorder Playlist
 
-A small Vue 3 + TypeScript app to preview and apply reordering of YouTube playlists.
+A small Vue 3 + TypeScript web app for reordering YouTube playlists. Load a playlist, rearrange it
+(drag and drop, keyboard, buttons, or multi-column sort), remove items, and push the result back to
+YouTube with **Apply Changes**. Nothing is changed on YouTube until you apply.
 
-- Live mode (default): authenticates with your Google account and works on your real playlists.
-- Dev/Fixture mode: uses local data so you can try the UI with no API access. Enable with `VITE_YT_MODE=dev`.
+## Modes
+
+- **Live (default):** signs in with your Google account and works on your real playlists.
+- **Fixture:** uses a small built-in playlist, with no sign-in or API calls. Enable it with
+  `VITE_YT_MODE=dev`.
+
+The current mode is shown next to the playlist picker.
 
 ## Prerequisites
 
-- Node.js: 20.19+ (or 22.12+). Earlier 20.x may show engine warnings with Vite 7.
+- Node.js 20.19+ or 22.12+ (required by Vite 7)
 - npm 10+
-
-## Install
 
 ```powershell
 npm ci
@@ -18,95 +23,112 @@ npm ci
 
 ## Running the app
 
-### Dev/Fixture mode
-
-Set `VITE_YT_MODE=dev` to use the local facade (no Google sign-in required).
+### Live mode
 
 ```powershell
 npm run dev
 ```
 
-Open the URL shown by Vite (usually http://localhost:5173/). In dev mode the dropdown will show the fixture playlist; click `Load` to bring items in.
+Open the URL Vite prints (usually http://localhost:5173/), click **Refresh** to sign in and list
+your playlists, pick one, and click **Load**.
 
-### Live mode (default)
+### Fixture mode
 
-This uses Google Identity Services (OAuth 2.0) in the browser. The OAuth Client ID is embedded in the app and safe to ship (it’s a public identifier). If you need to use your own client, see the note below.
-
-Live mode is on by default. No environment variable is needed. To switch back to the dev facade, set `VITE_YT_MODE=dev`.
-
-- PowerShell (recommended on Windows):
+Set `VITE_YT_MODE=dev` for one run:
 
 ```powershell
 $env:VITE_YT_MODE = 'dev'; npm run dev
 ```
 
-- Command Prompt (cmd.exe):
-
-```bat
-set VITE_YT_MODE=dev && npm run dev
-```
-
-- Bash (macOS/Linux/Git Bash):
-
 ```bash
 VITE_YT_MODE=dev npm run dev
 ```
 
-Alternatively, create an environment file so you don’t have to remember shell syntax:
-
-- Create a file named `.env.local` in the repo root with:
+Or make it the default on your machine by creating `.env.local` in the repo root (it is
+git-ignored):
 
 ```
 VITE_YT_MODE=dev
 ```
 
-Then just run:
+In fixture mode the playlist is listed and loaded automatically.
 
-```powershell
-npm run dev
+## Using it
+
+| Action                        | How                                                 |
+| ----------------------------- | --------------------------------------------------- |
+| Select previous / next item   | Up / Down                                           |
+| Select first / last item      | Home / End                                          |
+| Move selected item up / down  | Ctrl+Up / Ctrl+Down, or Move Up / Move Down         |
+| Move to top / bottom          | Move To Top / Move To Bottom                        |
+| Move to a specific position   | Move To Position…                                   |
+| Move by mouse                 | Drag an item and drop it where you want it          |
+| Sort by several fields        | Multi-Sort, add rules in priority order, Apply Sort |
+| Remove item from the playlist | Delete key or the Delete button                     |
+| Undo the last change          | Undo (one level)                                    |
+| Show help                     | ? or Help                                           |
+
+Deleting removes the item from the playlist, not the video. Deletions are staged and listed until
+you apply, and you're asked to confirm them.
+
+### How Apply works
+
+1. Staged deletions are sent first.
+2. The current playlist order is read back from YouTube. If its items no longer match the ones you
+   loaded (the playlist was changed elsewhere), Apply stops and asks you to reload.
+3. Only the items that actually need to move are updated, using the fewest possible moves.
+4. The playlist is reloaded.
+
+If a request fails part-way, **Retry** sends only what is still needed.
+
+**Quota:** each moved item costs 50 units of the YouTube Data API quota (10,000 units/day by
+default), so moving one item is cheap but a full re-sort of a large playlist may not fit in a day.
+
+## Development
+
+| Command             | What it does                      |
+| ------------------- | --------------------------------- |
+| `npm run dev`       | Start the Vite dev server         |
+| `npm test`          | Run the unit tests (Vitest)       |
+| `npm run typecheck` | Type-check with `vue-tsc`         |
+| `npm run lint`      | Lint with ESLint                  |
+| `npm run format`    | Format with Prettier              |
+| `npm run build`     | Type-check, then build to `dist/` |
+| `npm run preview`   | Serve the production build        |
+
+### Project layout
+
+```
+src/
+  App.vue                       UI: controls, list, dialogs, messages
+  components/                   MultiSortPanel, PositionPrompt
+  composables/usePlaylistEditor.ts
+                                Working copy of a playlist: edits, undo, staged deletes, load/apply
+  services/                     Pure logic: moves, multi-sort, minimal move planning
+  lib/playlistFacade.ts         Picks the live or fixture facade (+ the fixture data)
+  lib/playlistFacade.live.ts    YouTube Data API calls
+  lib/youtubeAuth.ts            Google Identity Services sign-in and token storage
+  models/types.ts               Shared types
+tests/unit/                     Vitest specs
+public/                         Privacy policy and terms pages
 ```
 
-In the app:
+## Configuration
 
-- Click `Refresh` to sign in and list your playlists.
-- Pick a playlist from the dropdown, then click `Load`.
-- Reorder items with the buttons or keyboard, then `Apply Changes` to push to YouTube.
-
-## Tests and lint
-
-```powershell
-npm test
-npm run lint
-```
-
-## Build for production
-
-```powershell
-npm run build
-npm run preview
-```
-
-## Configuration notes
-
-- Live/Dev toggle: controlled by `VITE_YT_MODE` (`dev` = local fixture facade; anything else or missing = live API).
-- Google OAuth Client ID: currently hardcoded in `src/lib/youtubeAuth.ts` as a public identifier for browser OAuth. If you need to change it, edit that file and replace the constant with your own client ID.
-- Scopes: the app requests `https://www.googleapis.com/auth/youtube` to list playlists and apply reorder operations.
-- OAuth safety: never put client secrets or unrestricted API keys in frontend code. The OAuth Client ID is public by design; restrict OAuth app origins and scopes in Google Cloud Console.
-
-## Keyboard shortcuts
-
-- Up/Down: move selected item
-- Ctrl+Up/Down: jump by 5
-- Home/End: move to first/last position
-- Enter: move to specific position
-- ?: toggle help
+- **Mode:** `VITE_YT_MODE=dev` selects fixture mode; anything else (or unset) is live.
+- **Google OAuth client ID:** hardcoded in `src/lib/youtubeAuth.ts`. It is a public identifier
+  and safe to ship. To use your own, replace the constant and restrict the client's authorized
+  origins in Google Cloud Console. Never put client secrets or API keys in frontend code.
+- **Scope:** `https://www.googleapis.com/auth/youtube`, needed to list, reorder, and remove
+  playlist items.
 
 ## Troubleshooting
 
-- Engine warnings on install: ensure Node 20.19+ or 22.12+.
-- Can’t list playlists in live mode: make sure the Google account has YouTube channel access and consented to the requested scope. Try `Refresh` again.
-- Apply fails with “precondition failed”: the playlist changed externally; click `Load` to refresh and try again.
-
----
-
-If you’d like, we can add `.env` presets (e.g., `.env.development`/`.env.production`) or npm scripts like `dev:live` and `dev:fixture` for one-command toggles.
+- **Engine warnings on install:** use Node 20.19+ or 22.12+.
+- **No playlists listed in live mode:** make sure the Google account has a YouTube channel and you
+  accepted the requested permission, then click **Refresh** again. Allow pop-ups for the site if
+  the sign-in window doesn't appear.
+- **"The playlist changed externally":** the playlist was edited elsewhere since you loaded it.
+  Click **Load** and redo your changes.
+- **"Quota exceeded":** the daily API quota is used up; try again after it resets (midnight
+  Pacific time).
