@@ -3,14 +3,13 @@ import { usePlaylistEditor, type EditorFacade } from '../../src/composables/useP
 import { applyMoveTo, applyRemoveSelected, setSelection } from '../../src/services/stateService'
 import type { VideoItem } from '../../src/models/types'
 
-const item = (id: string, i: number): VideoItem => ({
+const item = (id: string): VideoItem => ({
     id,
     title: id.toUpperCase(),
     channel: 'C',
     duration: null,
     dateAdded: '2025-01-01',
     dateUploaded: null,
-    originalIndex: i,
 })
 
 /** In-memory playlist that records calls; `fail` makes the named operation throw once. */

@@ -23,7 +23,6 @@ const store: Store = {
                     duration: 120,
                     dateAdded: '2025-01-01',
                     dateUploaded: '2024-12-01',
-                    originalIndex: 0,
                 },
                 {
                     id: 'b',
@@ -32,7 +31,6 @@ const store: Store = {
                     duration: 240,
                     dateAdded: '2025-01-02',
                     dateUploaded: '2024-12-02',
-                    originalIndex: 1,
                 },
                 {
                     id: 'c',
@@ -41,7 +39,6 @@ const store: Store = {
                     duration: null,
                     dateAdded: '2025-01-03',
                     dateUploaded: null,
-                    originalIndex: 2,
                 },
             ]
             const order = items.map((i) => i.id)
@@ -78,7 +75,7 @@ const fixtureFacade = {
         const p = getPlaylistOrThrow(playlistId)
         // Simulate data fetch delay lightly
         await Promise.resolve()
-        const items = p.order.map((id, idx) => ({ ...p.items[id], originalIndex: idx }))
+        const items = p.order.map((id) => ({ ...p.items[id] }))
         return { playlist: { ...p.meta, itemCount: items.length }, items }
     },
     async applyReorder(

@@ -5,9 +5,9 @@ import type { SortRule, VideoItem } from '../../src/models/types'
 describe('stableMultiSort', () => {
   it('sorts by channel asc then title asc, unknowns last', () => {
     const items: VideoItem[] = [
-      { id: '1', title: 'B', channel: 'Z', duration: 10, dateAdded: '2025-01-01', dateUploaded: '2024-01-01', originalIndex: 0 },
-      { id: '2', title: 'A', channel: 'Z', duration: 10, dateAdded: '2025-01-01', dateUploaded: '2024-01-01', originalIndex: 1 },
-      { id: '3', title: 'C', channel: 'A', duration: null, dateAdded: '2025-01-01', dateUploaded: null, originalIndex: 2 },
+      { id: '1', title: 'B', channel: 'Z', duration: 10, dateAdded: '2025-01-01', dateUploaded: '2024-01-01' },
+      { id: '2', title: 'A', channel: 'Z', duration: 10, dateAdded: '2025-01-01', dateUploaded: '2024-01-01' },
+      { id: '3', title: 'C', channel: 'A', duration: null, dateAdded: '2025-01-01', dateUploaded: null },
     ]
     const rules: SortRule[] = [
       { field: 'channel', direction: 'asc', precedence: 1 },
@@ -19,7 +19,7 @@ describe('stableMultiSort', () => {
 
   const mk = (id: string, over: Partial<VideoItem> = {}): VideoItem => ({
     id, title: id, channel: 'C', duration: 10, dateAdded: '2025-01-01T00:00:00Z',
-    dateUploaded: '2024-01-01T00:00:00Z', originalIndex: 0, ...over,
+    dateUploaded: '2024-01-01T00:00:00Z', ...over,
   })
 
   it('keeps unknown durations last when sorting descending', () => {
