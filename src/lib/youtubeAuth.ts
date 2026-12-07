@@ -5,7 +5,35 @@ const GOOGLE_OAUTH_CLIENT_ID =
     '97231016307-dhbt66p60bd6s63loj6vsoat9pm299i6.apps.googleusercontent.com'
 
 let gisLoaded: Promise<void> | null = null
-let tokenClient: any | null = null
+// Minimal types for the parts of Google Identity Services (GIS) used here.
+type TokenResponse = {
+    access_token?: string
+    expires_in?: number | string
+    scope?: string
+    error?: string
+}
+type TokenClient = { requestAccessToken(overrides?: { prompt?: string }): void }
+type GisOAuth2 = {
+    initTokenClient(config: {
+        client_id: string
+        scope: string
+        callback: (resp: TokenResponse) => void
+    }): TokenClient
+    revoke(token: string, done: () => void): void
+}
+declare global {
+    interface Window {
+        google?: { accounts: { oauth2: GisOAuth2 } }
+    }
+}
+
+function gisOAuth2(): GisOAuth2 {
+    const oauth2 = window.google?.accounts?.oauth2
+    if (!oauth2) throw new Error('GIS load failed')
+    return oauth2
+}
+
+let tokenClient: TokenClient | null = null
 let accessToken: string | null = null
 const TOKEN_STORAGE_KEY = 'ytp.google.token'
 
@@ -61,20 +89,20 @@ export async function getAccessToken(scopes: string[]): Promise<string> {
     const cached = loadStoredToken()
     if (cached) return cached
     await loadGis()
-    const google = (window as any).google
     if (!tokenClient) {
-        tokenClient = google.accounts.oauth2.initTokenClient({
+        tokenClient = gisOAuth2().initTokenClient({
             client_id: clientId,
             scope: scopes.join(' '),
-            callback: (resp: any) => {
+            callback: (resp) => {
                 if (resp.error) {
                     console.error(resp)
                     return
                 }
                 // Persist token and expiry when received
-                const token = resp.access_token as string
+                if (!resp.access_token) return
+                const token = resp.access_token
                 const expiresIn = Number(resp.expires_in ?? 3600)
-                const scope = (resp.scope as string) || scopes.join(' ')
+                const scope = resp.scope || scopes.join(' ')
                 storeToken(token, expiresIn, scope)
             },
         })
@@ -100,12 +128,12 @@ export function clearAccessToken() {
 
 export async function revokeAccess(): Promise<void> {
     await loadGis()
-    const google = (window as any).google
+    const oauth2 = window.google?.accounts?.oauth2
     const token = accessToken || loadStoredToken()
-    if (token && google?.accounts?.oauth2?.revoke) {
+    if (token && oauth2?.revoke) {
         await new Promise<void>((resolve) => {
             try {
-                google.accounts.oauth2.revoke(token, () => resolve())
+                oauth2.revoke(token, () => resolve())
             } catch {
                 resolve()
             }

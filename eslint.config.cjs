@@ -21,8 +21,6 @@ module.exports = [
             'vue/multi-word-component-names': 'off',
             // Empty catches are used deliberately around localStorage access
             'no-empty': ['error', { allowEmptyCatch: true }],
-            // TODO: tighten to error once existing `any` usages are typed
-            '@typescript-eslint/no-explicit-any': 'warn',
         },
     },
     {

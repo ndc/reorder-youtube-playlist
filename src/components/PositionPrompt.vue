@@ -8,7 +8,7 @@
             <form @submit.prevent="submit">
                 <label
                     >Position (1 - {{ max }}):
-                    <input ref="inputEl" type="number" :min="1" :max="max" v-model.number="val" />
+                    <input ref="inputEl" v-model.number="val" type="number" :min="1" :max="max" />
                 </label>
                 <div class="actions">
                     <button type="submit" class="primary">Move</button>
