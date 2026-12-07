@@ -97,8 +97,8 @@
                         Use Multi-Sort to sort by multiple fields, then fine-tune individual items.
                     </li>
                     <li>
-                        Changes (including deletions) are not saved until you click Apply
-                        Changes. Deleting removes the item from the playlist, not the video itself.
+                        Changes (including deletions) are not saved until you click Apply Changes.
+                        Deleting removes the item from the playlist, not the video itself.
                     </li>
                     <li>
                         If the playlist changed elsewhere, you'll see a precondition message—reload
@@ -163,7 +163,6 @@
 import { ref, computed, onMounted, watch, nextTick, onBeforeUnmount } from 'vue'
 import { playlistFacade, playlistMode } from './lib/playlistFacade'
 import {
-    initialState,
     setSelection,
     applyMoveDelta,
     applyMoveTo,
@@ -172,16 +171,15 @@ import {
     setSortRules,
     applyRemoveSelected,
 } from './services/stateService'
-import { stableMultiSort } from './services/sortService'
-import type { AppState } from './models/types'
+import type { AppState, Playlist } from './models/types'
+import { usePlaylistEditor } from './composables/usePlaylistEditor'
 import MultiSortPanel from './components/MultiSortPanel.vue'
 import PositionPrompt from './components/PositionPrompt.vue'
-import type { Playlist } from './models/types'
 import { revokeAccess } from './lib/youtubeAuth'
 
-const state = ref<AppState>(initialState())
-const loading = ref(false)
-const applying = ref(false)
+const editor = usePlaylistEditor(playlistFacade)
+const { state, pendingDeleteIds, canUndo, loading, applying } = editor
+
 const message = ref('')
 const messageType = ref<'ok' | 'err' | ''>('')
 const helpOpen = ref(false)
@@ -191,25 +189,12 @@ const playlists = ref<Playlist[]>([])
 const playlistsLoading = ref(false)
 const selectedPlaylistId = ref<string>('')
 const signingOut = ref(false)
-let lastAction: null | (() => Promise<void>) = null
-let lastActionKind: null | 'load' | 'apply' = null
 const retry = ref<null | (() => void)>(null)
-
-// Single-level undo snapshot
-type Snapshot = { items: AppState['items']; selectionIndex: number | null; dirty: boolean }
-const prevSnapshot = ref<Snapshot | null>(null)
-const canUndo = computed(() => prevSnapshot.value != null)
 
 const items = computed(() => state.value.items)
 const selectionIndex = computed(() => state.value.selectionIndex)
 const dirty = computed(() => state.value.dirty)
 const sortRules = computed(() => state.value.sortRules)
-// Item ids as last loaded from the playlist; anything missing from `items` is a pending deletion.
-const loadedIds = ref<string[]>([])
-const pendingDeleteIds = computed(() => {
-    const present = new Set(items.value.map((i) => i.id))
-    return loadedIds.value.filter((id) => !present.has(id))
-})
 
 const hasSelection = computed(() => selectionIndex.value != null)
 const canMoveUp = computed(() => hasSelection.value && (selectionIndex.value as number) > 0)
@@ -223,38 +208,25 @@ function toggleSortPanel() {
     showSort.value = !showSort.value
 }
 function updateRules(rules: AppState['sortRules']) {
-    state.value = setSortRules(state.value, rules)
+    editor.update((s) => setSortRules(s, rules))
 }
 function applySorting() {
-    if (!state.value.sortRules.length) return
-    captureSnapshot()
-    const sorted = stableMultiSort(state.value.items, state.value.sortRules)
-    const selectedId =
-        state.value.selectionIndex != null ? state.value.items[state.value.selectionIndex].id : null
-    state.value = {
-        ...state.value,
-        items: sorted,
-        dirty: true,
-        selectionIndex: selectedId ? sorted.findIndex((i) => i.id === selectedId) : null,
-    }
+    editor.sort()
     showSort.value = false
 }
 
 function select(i: number) {
-    state.value = setSelection(state.value, i)
+    editor.update((s) => setSelection(s, i))
 }
 
 const itemRefs = ref<HTMLElement[]>([])
-function setItemRef(el: unknown, index: number) {
-    if (el) itemRefs.value[index] = el as HTMLElement
-}
 function assignItemRef(index: number) {
-    return (el: any, _refs?: any) => {
-        if (el) setItemRef(el as HTMLElement, index)
+    return (el: unknown) => {
+        if (el) itemRefs.value[index] = el as HTMLElement
     }
 }
 const activeDesc = computed(() =>
-    selectionIndex.value != null ? `item-${state.value.items[selectionIndex.value].id}` : undefined
+    selectionIndex.value != null ? `item-${items.value[selectionIndex.value].id}` : undefined
 )
 async function focusSelected() {
     await nextTick()
@@ -294,80 +266,48 @@ function openHelp(force = false) {
 function closeHelp() {
     helpOpen.value = false
 }
-function captureSnapshot() {
-    prevSnapshot.value = {
-        items: state.value.items,
-        selectionIndex: state.value.selectionIndex,
-        dirty: state.value.dirty,
-    }
-}
 function undo() {
-    if (!prevSnapshot.value) return
-    const snap = prevSnapshot.value
-    state.value = {
-        ...state.value,
-        items: snap.items,
-        selectionIndex: snap.selectionIndex,
-        dirty: snap.dirty,
-    }
-    prevSnapshot.value = null
-    showOk('Undid last change')
+    if (editor.undo()) showOk('Undid last change')
 }
 
-async function load() {
+// Run a load/apply, reporting errors. Remembered so a transient failure can offer Retry;
+// load/apply are safe to re-run (apply records completed deletions).
+let lastAction: null | (() => Promise<void>) = null
+async function run(kind: 'load' | 'apply', action: () => Promise<void>) {
     clearMessage()
-    loading.value = true
+    lastAction = () => run(kind, action)
     try {
-        const pid = selectedPlaylistId.value || ''
-        lastActionKind = 'load'
-        lastAction = async () => {
-            const { items: loaded } = await playlistFacade.loadPlaylist(pid)
-            loadedIds.value = loaded.map((i) => i.id)
-            state.value = {
-                ...state.value,
-                selectedPlaylistId: pid,
-                items: loaded,
-                selectionIndex: 0,
-                dirty: false,
-            }
-        }
-        await lastAction()
-    } catch (e: any) {
-        showError(humanizeError('load', e))
-    } finally {
-        loading.value = false
+        await action()
+    } catch (e) {
+        showError(humanizeError(kind, e))
     }
+}
+
+function load() {
+    const pid = selectedPlaylistId.value
+    return run('load', () => editor.load(pid))
 }
 
 function moveUp() {
-    captureSnapshot()
-    state.value = applyMoveDelta(state.value, -1)
+    editor.edit((s) => applyMoveDelta(s, -1))
 }
 function moveDown() {
-    captureSnapshot()
-    state.value = applyMoveDelta(state.value, 1)
+    editor.edit((s) => applyMoveDelta(s, 1))
 }
 function moveTop() {
-    if (selectionIndex.value == null) return
-    captureSnapshot()
-    state.value = applyMoveTo(state.value, 0)
+    editor.edit((s) => applyMoveTo(s, 0))
 }
 function moveBottom() {
-    if (selectionIndex.value == null) return
-    captureSnapshot()
-    state.value = applyMoveTo(state.value, items.value.length - 1)
+    editor.edit((s) => applyMoveTo(s, items.value.length - 1))
 }
 function removeSelected() {
-    if (selectionIndex.value == null) return
-    captureSnapshot()
-    state.value = applyRemoveSelected(state.value)
+    editor.edit(applyRemoveSelected)
 }
 function openPositionPrompt() {
     if (selectionIndex.value != null) showPosition.value = true
 }
 function onPositionSubmit(pos1: number) {
-    captureSnapshot()
-    state.value = applyMoveTo(state.value, pos1 - 1)
+    editor.edit((s) => applyMoveTo(s, pos1 - 1))
     showPosition.value = false
 }
 
@@ -403,8 +343,7 @@ function onDrop(e: DragEvent) {
     const from = dragFrom.value
     const gap = dropGap.value
     if (from != null && gap != null && isRealMove.value) {
-        captureSnapshot()
-        state.value = applyMoveItem(state.value, from, gap > from ? gap - 1 : gap)
+        editor.edit((s) => applyMoveItem(s, from, gap > from ? gap - 1 : gap))
     }
     onDragEnd()
 }
@@ -423,14 +362,14 @@ function onKey(e: KeyboardEvent, rowIndex: number) {
         if (e.ctrlKey) {
             if (canMoveUp.value) moveUp()
         } else {
-            state.value = moveSelectionBy(state.value, -1)
+            editor.update((s) => moveSelectionBy(s, -1))
         }
     } else if (e.key === 'ArrowDown') {
         e.preventDefault()
         if (e.ctrlKey) {
             if (canMoveDown.value) moveDown()
         } else {
-            state.value = moveSelectionBy(state.value, 1)
+            editor.update((s) => moveSelectionBy(s, 1))
         }
     } else if (e.key === 'Home') {
         e.preventDefault()
@@ -458,47 +397,10 @@ async function apply() {
         )
     )
         return
-    applying.value = true
-    try {
-        lastActionKind = 'apply'
-        lastAction = async () => {
-            const pid = state.value.selectedPlaylistId!
-            const order = state.value.items.map((i: { id: string }) => i.id)
-            const deleting = pendingDeleteIds.value
-            if (deleting.length) {
-                await playlistFacade.deleteItems(pid, deleting)
-                // Record success so a retry after a later failure doesn't re-delete
-                const gone = new Set(deleting)
-                loadedIds.value = loadedIds.value.filter((id) => !gone.has(id))
-            }
-            // Skip the (quota-expensive) reorder if only deletions were made
-            const unchanged =
-                order.length === loadedIds.value.length &&
-                order.every((id, i) => id === loadedIds.value[i])
-            const res: { success: boolean; message?: string } = unchanged
-                ? { success: true }
-                : await playlistFacade.applyReorder(pid, order)
-            if (res.success) {
-                showOk('Applied successfully')
-                const { items: reloaded } = await playlistFacade.loadPlaylist(pid)
-                loadedIds.value = reloaded.map((i) => i.id)
-                state.value = {
-                    ...state.value,
-                    items: reloaded,
-                    dirty: false,
-                    lastAppliedAt: new Date().toISOString(),
-                }
-                prevSnapshot.value = null
-            } else {
-                showError(res.message ?? 'Apply failed')
-            }
-        }
-        await lastAction()
-    } catch (e: any) {
-        showError(humanizeError('apply', e))
-    } finally {
-        applying.value = false
-    }
+    await run('apply', async () => {
+        await editor.apply()
+        showOk('Applied successfully')
+    })
 }
 
 function showOk(msg: string) {
@@ -520,6 +422,7 @@ function clearMessage() {
     retry.value = null
 }
 
+let removeUnloadGuard: (() => void) | null = null
 onMounted(async () => {
     // In fixture mode, auto-list and auto-load for convenience. In live mode, defer auth/listing
     // until the user clicks Refresh to avoid popup blockers.
@@ -544,16 +447,12 @@ onMounted(async () => {
         }
     }
     window.addEventListener('beforeunload', onBeforeUnload)
-    cleanup.value = () => window.removeEventListener('beforeunload', onBeforeUnload)
+    removeUnloadGuard = () => window.removeEventListener('beforeunload', onBeforeUnload)
 })
-onBeforeUnmount(() => {
-    if (cleanup.value) cleanup.value()
-})
+onBeforeUnmount(() => removeUnloadGuard?.())
 
-const cleanup = ref<null | (() => void)>(null)
-
-function humanizeError(context: 'load' | 'apply', e: any): string {
-    const code = (e?.message ?? '').toString()
+function humanizeError(context: 'load' | 'apply', e: unknown): string {
+    const code = e instanceof Error ? e.message : String(e)
     if (code.includes('permission-denied'))
         return 'Permission denied. Check access to this playlist.'
     if (code.includes('quota-exceeded')) return 'Quota exceeded. Please wait and try again later.'
@@ -562,33 +461,11 @@ function humanizeError(context: 'load' | 'apply', e: any): string {
     if (code.includes('transient-error')) {
         return 'Temporary network/API error. Please try again.'
     }
-    return context === 'load'
-        ? `Failed to load: ${e?.message ?? e}`
-        : `Apply failed: ${e?.message ?? e}`
+    return context === 'load' ? `Failed to load: ${code}` : `Apply failed: ${code}`
 }
 
 async function doRetry() {
-    clearMessage()
-    if (!lastAction || !lastActionKind) return
-    if (lastActionKind === 'load') {
-        loading.value = true
-        try {
-            await lastAction()
-        } catch (e: any) {
-            showError(humanizeError('load', e))
-        } finally {
-            loading.value = false
-        }
-    } else if (lastActionKind === 'apply') {
-        applying.value = true
-        try {
-            await lastAction()
-        } catch (e: any) {
-            showError(humanizeError('apply', e))
-        } finally {
-            applying.value = false
-        }
-    }
+    await lastAction?.()
 }
 
 async function listPlaylists() {
@@ -601,7 +478,7 @@ async function listPlaylists() {
         if (!selectedPlaylistId.value && lists.length) {
             selectedPlaylistId.value = lists[0].id
         }
-    } catch (e: any) {
+    } catch (e) {
         showError(humanizeError('load', e))
     } finally {
         playlistsLoading.value = false
@@ -616,13 +493,7 @@ async function signOut() {
         // Reset UI selection/state for safety
         playlists.value = []
         selectedPlaylistId.value = ''
-        state.value = {
-            ...state.value,
-            selectedPlaylistId: null,
-            items: [],
-            selectionIndex: null,
-            dirty: false,
-        }
+        editor.reset()
     } catch {
         showError('Sign-out failed. Please try again.')
     } finally {
