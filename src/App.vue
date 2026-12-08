@@ -30,7 +30,14 @@
             <button aria-haspopup="dialog" :disabled="!hasSelection" @click="openPositionPrompt">
                 Move To Position…
             </button>
-            <button :disabled="!hasSelection" @click="removeSelected">Delete</button>
+            <button
+                :disabled="!hasSelection"
+                title="Remove selected item (Delete key)"
+                aria-keyshortcuts="Delete"
+                @click="removeSelected"
+            >
+                Delete
+            </button>
             <button @click="toggleSortPanel">Multi-Sort</button>
             <button :disabled="!canUndo" @click="undo">Undo</button>
             <button aria-haspopup="dialog" @click="openHelp">Help</button>
@@ -295,6 +302,9 @@ function moveBottom() {
 }
 function removeSelected() {
     editor.edit(applyRemoveSelected)
+    // The removed row had focus; the selection index often stays the same (the next item slides
+    // into place), so the selectionIndex watcher won't refocus. Do it here so Delete can repeat.
+    focusSelected()
 }
 function openPositionPrompt() {
     if (selectionIndex.value != null) showPosition.value = true
